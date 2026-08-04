@@ -50,7 +50,7 @@ pnpm dev
 
 ## 现状
 
-早期脚手架。`src/goatcounter.ts` 里 GoatCounter 响应字段的映射是尽力而为的推测,正式使用前请对照真实响应核实——详见 `AGENTS.md`。
+已部署,并在 2026-08-04 对照真实 GoatCounter 站点(blog.yasking.org)核实过:四个接口都用 `wrangler dev` 和线上部署做过端到端实测,`src/goatcounter.ts` 里的响应字段结构对照过真实的 `/api/v0/stats/total`、`/api/v0/stats/hits`、`/api/v0/me` 返回值。`src/pages.test.ts` 和 `src/timeseries.test.ts` 把真实响应里的边界情况(未命名页面的 `title` 是 `""` 而不是 null、`weekly`/`monthly` 会出现在任意一天)固化成了回归测试。如果 GoatCounter 改了 API,按 `AGENTS.md` 里的流程重新核实。
 
 ## License
 

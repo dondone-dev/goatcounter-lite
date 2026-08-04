@@ -3,6 +3,7 @@ import { cors } from 'hono/cors'
 import type { CacheLike } from './cache'
 import { resolveCache, withCache } from './cache'
 import { fetchHits, fetchTotal } from './goatcounter'
+import { toTopPages } from './pages'
 import { findSite } from './sites'
 import { toSeries } from './timeseries'
 import type {
@@ -92,9 +93,7 @@ export function createApp(overrides: Partial<AppDeps> = {}) {
       const body: TopPagesResponse = {
         site: site.key,
         range,
-        pages: raw.hits
-          .slice(0, limit)
-          .map((hit) => ({ path: hit.path, title: hit.title, count: hit.count })),
+        pages: toTopPages(raw, limit),
       }
       return c.json(body)
     })

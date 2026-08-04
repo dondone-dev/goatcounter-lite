@@ -50,7 +50,7 @@ pnpm dev
 
 ## Status
 
-Early scaffold. The GoatCounter response field mappings in `src/goatcounter.ts` are best-effort and should be verified against a live response before production use — see `AGENTS.md`.
+Deployed and verified against a live GoatCounter site (blog.yasking.org) on 2026-08-04: all four endpoints were exercised end-to-end with `wrangler dev` and against the production deployment, and the response shapes in `src/goatcounter.ts` were checked against real `/api/v0/stats/total`, `/api/v0/stats/hits`, and `/api/v0/me` payloads. `src/pages.test.ts` and `src/timeseries.test.ts` pin down the live response shapes (including quirks like untitled pages returning `title: ""` and `weekly`/`monthly` rollups appearing on arbitrary days) as regression tests. If GoatCounter changes its API, re-verify per `AGENTS.md`.
 
 ## License
 

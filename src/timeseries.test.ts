@@ -23,4 +23,25 @@ describe('toSeries', () => {
     const result = toSeries({ total: 0, total_events: 0, total_utc: 0, stats: [] })
     expect(result).toEqual([])
   })
+
+  it('ignores optional weekly/monthly rollups present on some days (live shape)', () => {
+    // GoatCounter attaches weekly/monthly to whichever day a rollup boundary
+    // falls on (captured from blog.yasking.org, path /, 2026-08-04).
+    const result = toSeries({
+      total: 340,
+      total_events: 0,
+      total_utc: 341,
+      stats: [
+        { day: '2026-07-05', hourly: new Array(24).fill(0), daily: 77, weekly: 741, monthly: 2616 },
+        { day: '2026-07-06', hourly: new Array(24).fill(0), daily: 122 },
+        { day: '2026-07-12', hourly: new Array(24).fill(0), daily: 110, weekly: 749 },
+      ],
+    })
+
+    expect(result).toEqual([
+      { date: '2026-07-05', count: 77 },
+      { date: '2026-07-06', count: 122 },
+      { date: '2026-07-12', count: 110 },
+    ])
+  })
 })

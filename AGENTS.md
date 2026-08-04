@@ -29,7 +29,8 @@ src/
   index.ts        # Hono app — route wiring, CORS, dependency injection (AppDeps)
   sites.ts         # GC_SITES secret parsing — site key -> {code, token} lookup
   goatcounter.ts    # GoatCounter API v0 client (fetchTotal, fetchHits)
-  timeseries.ts     # Pure aggregation: per-page daily hits -> a single series
+  timeseries.ts     # Pure transform: /stats/total -> a date/count series
+  pages.ts          # Pure transform: /stats/hits -> ranked top-pages list
   cache.ts          # Cache API wrapper; no-ops outside the Workers runtime
   types.ts          # WorkerEnv, request/response shapes
 ```
@@ -40,7 +41,8 @@ New endpoint checklist:
 3. Wire the route in `index.ts`, reading dependencies through the `AppDeps` /
    `overrides` pattern so the route stays testable without a live fetch or cache
 4. Add a route test in `index.test.ts`; add a dedicated test for any new pure
-   transform (see `timeseries.test.ts`)
+   transform (see `timeseries.test.ts`, `pages.test.ts`), ideally with a
+   fixture trimmed from a real response rather than a hand-invented shape
 
 ## Security boundaries
 
@@ -58,10 +60,13 @@ New endpoint checklist:
 
 ## GoatCounter API field verification
 
-The response types in `goatcounter.ts` are a best-effort mapping of
-GoatCounter's public API docs at the time of writing. Before relying on a
-new field, verify it against a live response and the current docs — the
-payload isn't contractually stable across GoatCounter versions.
+The response types in `goatcounter.ts` were checked against real
+`/api/v0/stats/total`, `/api/v0/stats/hits`, and `/api/v0/me` responses from
+a live site on 2026-08-04 (see the fixtures in `pages.test.ts` and
+`timeseries.test.ts`). GoatCounter does not version this payload per-field,
+so if a route starts erroring or a new field is needed, re-verify against a
+live response and the current docs before trusting the type — don't assume
+the existing types stay accurate forever.
 
 ## Tests
 
