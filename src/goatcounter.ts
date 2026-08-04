@@ -6,13 +6,21 @@ function apiBase(code: string): string {
   return `https://${code}.goatcounter.com/api/${API_VERSION}`
 }
 
-// Best-effort shape based on GoatCounter's public API docs
-// (https://www.goatcounter.com/help/api) at the time of writing.
-// Verify against a live response before relying on a new field —
-// GoatCounter does not version this payload per-field.
+// Confirmed against a live GoatCounter site on 2026-08-04 (API key with
+// "Record pageviews", "Read statistics", "Read sites" permissions).
+export interface GoatCounterDayStat {
+  day: string
+  hourly: number[]
+  daily: number
+  weekly?: number
+  monthly?: number
+}
+
 export interface GoatCounterTotalRaw {
   total: number
   total_events: number
+  total_utc: number
+  stats: GoatCounterDayStat[]
 }
 
 export async function fetchTotal(
@@ -32,20 +40,28 @@ export async function fetchTotal(
 
 export interface GoatCounterHitsRaw {
   hits: Array<{
-    path: string
-    title: string | null
     count: number
-    stats?: Array<{ day: string; daily: number }>
+    path_id: number
+    path: string
+    event: boolean
+    title: string
+    max: number
+    stats: GoatCounterDayStat[]
   }>
+  total: number
+  more: boolean
 }
 
+// GoatCounter returns hits pre-sorted by count descending; no client-side
+// sort needed. There is no separate /api/v0/sites list endpoint — a
+// token's own site is confirmed via /api/v0/me instead.
 export async function fetchHits(
   site: SiteConfig,
   start: string,
   end: string,
   limit: number
 ): Promise<GoatCounterHitsRaw> {
-  const url = `${apiBase(site.code)}/stats/hits?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}&limit=${limit}&daily=true`
+  const url = `${apiBase(site.code)}/stats/hits?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}&limit=${limit}`
   const res = await fetch(url, {
     headers: { Authorization: `Bearer ${site.token}` },
   })

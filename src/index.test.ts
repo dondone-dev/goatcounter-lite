@@ -26,7 +26,7 @@ describe('GET /:site/summary', () => {
 
   it('maps the GoatCounter total response', async () => {
     const app = createApp({
-      fetchTotal: async () => ({ total: 42, total_events: 5 }),
+      fetchTotal: async () => ({ total: 42, total_events: 5, total_utc: 43, stats: [] }),
     })
     const res = await app.request('/dongdong/summary?days=7', {}, env)
     expect(res.status).toBe(200)
@@ -38,25 +38,15 @@ describe('GET /:site/summary', () => {
 })
 
 describe('GET /:site/timeseries', () => {
-  it('aggregates per-page daily hits into a single series', async () => {
+  it('maps stats.total.stats into a date/count series, in the order GoatCounter returns', async () => {
     const app = createApp({
-      fetchHits: async () => ({
-        hits: [
-          {
-            path: '/a',
-            title: 'A',
-            count: 3,
-            stats: [
-              { day: '2026-08-01', daily: 2 },
-              { day: '2026-08-02', daily: 1 },
-            ],
-          },
-          {
-            path: '/b',
-            title: 'B',
-            count: 1,
-            stats: [{ day: '2026-08-01', daily: 1 }],
-          },
+      fetchTotal: async () => ({
+        total: 3,
+        total_events: 0,
+        total_utc: 3,
+        stats: [
+          { day: '2026-08-01', hourly: new Array(24).fill(0), daily: 2 },
+          { day: '2026-08-02', hourly: new Array(24).fill(0), daily: 1 },
         ],
       }),
     })
@@ -64,20 +54,38 @@ describe('GET /:site/timeseries', () => {
     expect(res.status).toBe(200)
     const body = (await res.json()) as TimeseriesResponse
     expect(body.series).toEqual([
-      { date: '2026-08-01', count: 3 },
+      { date: '2026-08-01', count: 2 },
       { date: '2026-08-02', count: 1 },
     ])
   })
 })
 
 describe('GET /:site/top-pages', () => {
-  it('returns pages sorted by whatever order GoatCounter provides, capped to limit', async () => {
+  it('maps hits (already sorted by GoatCounter) into path/title/count, capped to limit', async () => {
     const app = createApp({
       fetchHits: async () => ({
         hits: [
-          { path: '/a', title: 'A', count: 10 },
-          { path: '/b', title: 'B', count: 5 },
+          {
+            count: 10,
+            path_id: 1,
+            path: '/a',
+            event: false,
+            title: 'A',
+            max: 2,
+            stats: [],
+          },
+          {
+            count: 5,
+            path_id: 2,
+            path: '/b',
+            event: false,
+            title: 'B',
+            max: 1,
+            stats: [],
+          },
         ],
+        total: 2,
+        more: false,
       }),
     })
     const res = await app.request('/dongdong/top-pages?limit=1', {}, env)

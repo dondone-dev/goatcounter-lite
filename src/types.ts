@@ -35,7 +35,7 @@ export interface TimeseriesResponse {
 
 export interface TopPage {
   path: string
-  title: string | null
+  title: string
   count: number
 }
 

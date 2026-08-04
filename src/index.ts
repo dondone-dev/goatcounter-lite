@@ -4,7 +4,7 @@ import type { CacheLike } from './cache'
 import { resolveCache, withCache } from './cache'
 import { fetchHits, fetchTotal } from './goatcounter'
 import { findSite } from './sites'
-import { aggregateByDay } from './timeseries'
+import { toSeries } from './timeseries'
 import type {
   SummaryResponse,
   TimeseriesResponse,
@@ -67,11 +67,11 @@ export function createApp(overrides: Partial<AppDeps> = {}) {
     const ttl = Number(c.env.CACHE_TTL_SECONDS)
 
     return withCache(deps.cache, c.req.raw, ttl, async () => {
-      const raw = await deps.fetchHits(site, range.start, range.end, 100)
+      const raw = await deps.fetchTotal(site, range.start, range.end)
       const body: TimeseriesResponse = {
         site: site.key,
         range,
-        series: aggregateByDay(raw),
+        series: toSeries(raw),
       }
       return c.json(body)
     })
