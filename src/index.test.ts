@@ -35,6 +35,49 @@ describe('GET /:site/summary', () => {
     expect(body.total).toBe(42)
     expect(body.totalEvents).toBe(5)
   })
+
+  it('range=today requests a start/end pinned to the current UTC day', async () => {
+    let seenStart: string | undefined
+    const app = createApp({
+      fetchTotal: async (_site, start) => {
+        seenStart = start
+        return { total: 1, total_events: 0, total_utc: 1, stats: [] }
+      },
+    })
+    const res = await app.request('/dongdong/summary?range=today', {}, env)
+    expect(res.status).toBe(200)
+    expect(seenStart).toMatch(/T00:00:00\.000Z$/)
+  })
+
+  it('range=month requests a start pinned to the 1st of the current UTC month', async () => {
+    let seenStart: string | undefined
+    const app = createApp({
+      fetchTotal: async (_site, start) => {
+        seenStart = start
+        return { total: 1, total_events: 0, total_utc: 1, stats: [] }
+      },
+    })
+    const res = await app.request('/dongdong/summary?range=month', {}, env)
+    expect(res.status).toBe(200)
+    expect(seenStart).toMatch(/^\d{4}-\d{2}-01T00:00:00\.000Z$/)
+  })
+
+  it('range=all anchors the start at the site creation date via /api/v0/me', async () => {
+    const app = createApp({
+      fetchMe: async () => ({ user: { created_at: '2026-02-11T00:58:56.646233Z' } }),
+      fetchTotal: async () => ({
+        total: 999,
+        total_events: 0,
+        total_utc: 999,
+        stats: [],
+      }),
+    })
+    const res = await app.request('/dongdong/summary?range=all', {}, env)
+    expect(res.status).toBe(200)
+    const body = (await res.json()) as SummaryResponse
+    expect(body.range.start).toBe('2026-02-11T00:58:56.646233Z')
+    expect(body.total).toBe(999)
+  })
 })
 
 describe('GET /:site/timeseries', () => {

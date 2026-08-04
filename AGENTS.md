@@ -28,7 +28,8 @@ For other agents, run `git log --format="%B" -1` after the tool's first commit t
 src/
   index.ts        # Hono app — route wiring, CORS, dependency injection (AppDeps)
   sites.ts         # GC_SITES secret parsing — site key -> {code, token} lookup
-  goatcounter.ts    # GoatCounter API v0 client (fetchTotal, fetchHits)
+  goatcounter.ts    # GoatCounter API v0 client (fetchTotal, fetchHits, fetchMe)
+  range.ts          # Pure: today/month/rolling-days -> {start, end} boundaries
   timeseries.ts     # Pure transform: /stats/total -> a date/count series
   pages.ts          # Pure transform: /stats/hits -> ranked top-pages list
   cache.ts          # Cache API wrapper; no-ops outside the Workers runtime

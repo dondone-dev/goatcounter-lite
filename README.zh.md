@@ -13,11 +13,14 @@ GoatCounter 的统计 API 需要为每个站点配一个 Bearer token,而这个 
 | 接口 | 说明 |
 |---|---|
 | `GET /health` | 服务健康检查 |
-| `GET /:site/summary?days=30` | 指定周期内的总浏览量/事件数 |
+| `GET /:site/summary?days=30` | 过去 N 天(滚动窗口)的总浏览量/事件数 |
+| `GET /:site/summary?range=today\|month\|all` | 按自然周期统计:今天至今、本自然月至今、全部时间(从 GoatCounter 开始记录这个站点算起——用 token 的 `/api/v0/me` 里的 `created_at` 锚定起始时间,不是瞎猜的日期) |
 | `GET /:site/timeseries?days=30` | 按天的浏览量序列——给 sparkline 或折线图用 |
 | `GET /:site/top-pages?days=30&limit=10` | 浏览量最高的 N 篇文章 |
 
 `:site` 是你在 `GC_SITES` secret(见下文)里自定义的 key,调用方永远拿不到背后真实的 GoatCounter code 或 token。
+
+**没有独立访客(UV)数据。** 这个 token 用到的 GoatCounter 基础统计 API,`/api/v0/stats/total` 和 `/api/v0/stats/hits` 都只暴露浏览量(PV),没有单独的"独立访客数"字段。这里所有的 `total`/`daily`/`count` 都是浏览量,不是访客数。
 
 ## 配置
 

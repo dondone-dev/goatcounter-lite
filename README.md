@@ -13,11 +13,14 @@ GoatCounter's stats API requires a per-site Bearer token. That token can't be sh
 | Endpoint | Description |
 |---|---|
 | `GET /health` | Service health check. |
-| `GET /:site/summary?days=30` | Total pageviews/events for the period. |
+| `GET /:site/summary?days=30` | Total pageviews/events over a rolling N-day window. |
+| `GET /:site/summary?range=today\|month\|all` | Total pageviews/events for a calendar-anchored period: today so far, this calendar month so far, or all time (since GoatCounter started recording this site — anchored to the token's `/api/v0/me` `created_at`, not a guessed start date). |
 | `GET /:site/timeseries?days=30` | Daily pageview counts — for sparklines or a line chart. |
 | `GET /:site/top-pages?days=30&limit=10` | Top N pages by pageviews. |
 
 `:site` is a key you define in the `GC_SITES` secret (below); it never exposes the underlying GoatCounter code or token to the caller.
+
+**No unique-visitor count.** GoatCounter's basic stats API (the scope this token uses) only exposes pageview totals — there is no separate "unique visitors" number available through `/api/v0/stats/total` or `/api/v0/stats/hits`. Every `total`/`daily`/`count` field here is a pageview count, not a visitor count.
 
 ## Configuration
 

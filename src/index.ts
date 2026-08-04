@@ -2,11 +2,14 @@ import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import type { CacheLike } from './cache'
 import { resolveCache, withCache } from './cache'
-import { fetchHits, fetchTotal } from './goatcounter'
+import { fetchHits, fetchMe, fetchTotal } from './goatcounter'
 import { toTopPages } from './pages'
+import { rangeForDays, rangeForMonth, rangeForToday } from './range'
 import { findSite } from './sites'
 import { toSeries } from './timeseries'
 import type {
+  DateRange,
+  SiteConfig,
   SummaryResponse,
   TimeseriesResponse,
   TopPagesResponse,
@@ -18,13 +21,27 @@ type HonoEnv = { Bindings: WorkerEnv }
 export interface AppDeps {
   fetchTotal: typeof fetchTotal
   fetchHits: typeof fetchHits
+  fetchMe: typeof fetchMe
   cache: CacheLike
 }
 
-function dateRange(days: number): { start: string; end: string } {
-  const end = new Date()
-  const start = new Date(end.getTime() - days * 24 * 60 * 60 * 1000)
-  return { start: start.toISOString(), end: end.toISOString() }
+// `range` selects a calendar-anchored period for stat tiles; anything else
+// (or no `range`) falls back to a rolling `days`-based window, which is what
+// the timeseries/top-pages routes always use.
+async function resolveSummaryRange(
+  site: SiteConfig,
+  rangeParam: string | undefined,
+  daysParam: string | undefined,
+  fetchMeFn: typeof fetchMe
+): Promise<DateRange> {
+  const now = new Date()
+  if (rangeParam === 'today') return rangeForToday(now)
+  if (rangeParam === 'month') return rangeForMonth(now)
+  if (rangeParam === 'all') {
+    const me = await fetchMeFn(site)
+    return { start: me.user.created_at, end: now.toISOString() }
+  }
+  return rangeForDays(now, Number(daysParam ?? '30'))
 }
 
 export function createApp(overrides: Partial<AppDeps> = {}) {
@@ -41,9 +58,13 @@ export function createApp(overrides: Partial<AppDeps> = {}) {
     const site = findSite(c.env, c.req.param('site'))
     if (!site) return c.json({ error: 'unknown_site' }, 404)
 
-    const deps: AppDeps = { fetchTotal, fetchHits, cache: resolveCache(), ...overrides }
-    const days = Number(c.req.query('days') ?? '30')
-    const range = dateRange(days)
+    const deps: AppDeps = { fetchTotal, fetchHits, fetchMe, cache: resolveCache(), ...overrides }
+    const range = await resolveSummaryRange(
+      site,
+      c.req.query('range'),
+      c.req.query('days'),
+      deps.fetchMe
+    )
     const ttl = Number(c.env.CACHE_TTL_SECONDS)
 
     return withCache(deps.cache, c.req.raw, ttl, async () => {
@@ -62,9 +83,9 @@ export function createApp(overrides: Partial<AppDeps> = {}) {
     const site = findSite(c.env, c.req.param('site'))
     if (!site) return c.json({ error: 'unknown_site' }, 404)
 
-    const deps: AppDeps = { fetchTotal, fetchHits, cache: resolveCache(), ...overrides }
+    const deps: AppDeps = { fetchTotal, fetchHits, fetchMe, cache: resolveCache(), ...overrides }
     const days = Number(c.req.query('days') ?? '30')
-    const range = dateRange(days)
+    const range = rangeForDays(new Date(), days)
     const ttl = Number(c.env.CACHE_TTL_SECONDS)
 
     return withCache(deps.cache, c.req.raw, ttl, async () => {
@@ -82,10 +103,10 @@ export function createApp(overrides: Partial<AppDeps> = {}) {
     const site = findSite(c.env, c.req.param('site'))
     if (!site) return c.json({ error: 'unknown_site' }, 404)
 
-    const deps: AppDeps = { fetchTotal, fetchHits, cache: resolveCache(), ...overrides }
+    const deps: AppDeps = { fetchTotal, fetchHits, fetchMe, cache: resolveCache(), ...overrides }
     const days = Number(c.req.query('days') ?? '30')
     const limit = Number(c.req.query('limit') ?? '10')
-    const range = dateRange(days)
+    const range = rangeForDays(new Date(), days)
     const ttl = Number(c.env.CACHE_TTL_SECONDS)
 
     return withCache(deps.cache, c.req.raw, ttl, async () => {

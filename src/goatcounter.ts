@@ -70,3 +70,22 @@ export async function fetchHits(
   }
   return res.json()
 }
+
+export interface GoatCounterMeRaw {
+  user: {
+    created_at: string
+  }
+}
+
+// Used to anchor an "all time" range at when GoatCounter actually started
+// recording this site, rather than guessing an arbitrarily early start date.
+export async function fetchMe(site: SiteConfig): Promise<GoatCounterMeRaw> {
+  const url = `${apiBase(site.code)}/me`
+  const res = await fetch(url, {
+    headers: { Authorization: `Bearer ${site.token}` },
+  })
+  if (!res.ok) {
+    throw new Error(`goatcounter ${res.status}: ${await res.text()}`)
+  }
+  return res.json()
+}
