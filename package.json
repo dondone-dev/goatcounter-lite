@@ -1,0 +1,21 @@
+{
+  "name": "goatcounter-lite",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "build": "tsc --noEmit",
+    "test": "vitest run",
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "hono": "^4.11.1"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20260804.1",
+    "typescript": "~6.0.2",
+    "vitest": "^4.1.8",
+    "wrangler": "^4.98.0"
+  }
+}

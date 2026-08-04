@@ -1,0 +1,3 @@
+GC_SITES=[{"key":"dongdong","code":"dongdong","token":"replace-with-a-real-goatcounter-api-token"}]
+CACHE_TTL_SECONDS=300
+ALLOWED_ORIGINS=https://blog.yasking.org

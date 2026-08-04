@@ -1,0 +1,11 @@
+name = "goatcounter-lite"
+main = "src/index.ts"
+compatibility_date = "2026-08-04"
+
+[vars]
+CACHE_TTL_SECONDS = "300"
+ALLOWED_ORIGINS = "https://blog.yasking.org"
+
+# GC_SITES is a secret, not a var — provision it with:
+#   wrangler secret put GC_SITES
+# Value is a JSON array: [{"key":"dongdong","code":"dongdong","token":"..."}]

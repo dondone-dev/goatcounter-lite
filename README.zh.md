@@ -1,0 +1,57 @@
+# goatcounter-lite
+
+[English](./README.md)
+
+一个极简的 Cloudflare Workers 代理服务,把 [GoatCounter](https://www.goatcounter.com/) 的统计 API 封装成一个体积小、带缓存、对前端友好的 JSON API——这样你就可以自己搭一个统计面板,而不用嵌入 GoatCounter 官方的仪表盘和默认图表。
+
+## 为什么需要它
+
+GoatCounter 的统计 API 需要为每个站点配一个 Bearer token,而这个 token 不能直接放进静态站点的前端 JS 里。这个 Worker 把 token 存成 secret,只对外暴露几个只读、带缓存的接口,任何静态前端都能拿到干净的 JSON,而永远看不到 token 本身。
+
+## API
+
+| 接口 | 说明 |
+|---|---|
+| `GET /health` | 服务健康检查 |
+| `GET /:site/summary?days=30` | 指定周期内的总浏览量/事件数 |
+| `GET /:site/timeseries?days=30` | 按天的浏览量序列——给 sparkline 或折线图用 |
+| `GET /:site/top-pages?days=30&limit=10` | 浏览量最高的 N 篇文章 |
+
+`:site` 是你在 `GC_SITES` secret(见下文)里自定义的 key,调用方永远拿不到背后真实的 GoatCounter code 或 token。
+
+## 配置
+
+运行时变量(`wrangler.toml`):
+
+```toml
+[vars]
+CACHE_TTL_SECONDS = "300"
+ALLOWED_ORIGINS = "https://your-blog.example.com"
+```
+
+Secret(不进版本库):
+
+```sh
+wrangler secret put GC_SITES
+# JSON 数组,例如:
+# [{"key":"myblog","code":"mygoatcountercode","token":"gc-api-token"}]
+```
+
+本地开发时把 `.dev.vars.example` 复制成 `.dev.vars` 供 `wrangler dev` 使用。
+
+## 开发
+
+```sh
+pnpm install
+pnpm test
+pnpm build
+pnpm dev
+```
+
+## 现状
+
+早期脚手架。`src/goatcounter.ts` 里 GoatCounter 响应字段的映射是尽力而为的推测,正式使用前请对照真实响应核实——详见 `AGENTS.md`。
+
+## License
+
+MIT
