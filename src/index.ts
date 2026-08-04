@@ -1,13 +1,22 @@
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
+import { toBreakdown } from './breakdown'
 import type { CacheLike } from './cache'
 import { resolveCache, withCache } from './cache'
-import { fetchHits, fetchMe, fetchTotal } from './goatcounter'
+import {
+  BREAKDOWN_KINDS,
+  fetchBreakdown,
+  fetchHits,
+  fetchMe,
+  fetchTotal,
+  type BreakdownKind,
+} from './goatcounter'
 import { toTopPages } from './pages'
 import { rangeForDays, rangeForMonth, rangeForToday } from './range'
 import { findSite } from './sites'
 import { toSeries } from './timeseries'
 import type {
+  BreakdownResponse,
   DateRange,
   SiteConfig,
   SummaryResponse,
@@ -22,7 +31,12 @@ export interface AppDeps {
   fetchTotal: typeof fetchTotal
   fetchHits: typeof fetchHits
   fetchMe: typeof fetchMe
+  fetchBreakdown: typeof fetchBreakdown
   cache: CacheLike
+}
+
+function isBreakdownKind(value: string): value is BreakdownKind {
+  return (BREAKDOWN_KINDS as readonly string[]).includes(value)
 }
 
 // `range` selects a calendar-anchored period for stat tiles; anything else
@@ -58,7 +72,7 @@ export function createApp(overrides: Partial<AppDeps> = {}) {
     const site = findSite(c.env, c.req.param('site'))
     if (!site) return c.json({ error: 'unknown_site' }, 404)
 
-    const deps: AppDeps = { fetchTotal, fetchHits, fetchMe, cache: resolveCache(), ...overrides }
+    const deps: AppDeps = { fetchTotal, fetchHits, fetchMe, fetchBreakdown, cache: resolveCache(), ...overrides }
     const range = await resolveSummaryRange(
       site,
       c.req.query('range'),
@@ -83,7 +97,7 @@ export function createApp(overrides: Partial<AppDeps> = {}) {
     const site = findSite(c.env, c.req.param('site'))
     if (!site) return c.json({ error: 'unknown_site' }, 404)
 
-    const deps: AppDeps = { fetchTotal, fetchHits, fetchMe, cache: resolveCache(), ...overrides }
+    const deps: AppDeps = { fetchTotal, fetchHits, fetchMe, fetchBreakdown, cache: resolveCache(), ...overrides }
     const days = Number(c.req.query('days') ?? '30')
     const range = rangeForDays(new Date(), days)
     const ttl = Number(c.env.CACHE_TTL_SECONDS)
@@ -103,7 +117,7 @@ export function createApp(overrides: Partial<AppDeps> = {}) {
     const site = findSite(c.env, c.req.param('site'))
     if (!site) return c.json({ error: 'unknown_site' }, 404)
 
-    const deps: AppDeps = { fetchTotal, fetchHits, fetchMe, cache: resolveCache(), ...overrides }
+    const deps: AppDeps = { fetchTotal, fetchHits, fetchMe, fetchBreakdown, cache: resolveCache(), ...overrides }
     const days = Number(c.req.query('days') ?? '30')
     const limit = Number(c.req.query('limit') ?? '10')
     const range = rangeForDays(new Date(), days)
@@ -115,6 +129,33 @@ export function createApp(overrides: Partial<AppDeps> = {}) {
         site: site.key,
         range,
         pages: toTopPages(raw, limit),
+      }
+      return c.json(body)
+    })
+  })
+
+  app.get('/:site/breakdown/:kind', async (c) => {
+    const site = findSite(c.env, c.req.param('site'))
+    if (!site) return c.json({ error: 'unknown_site' }, 404)
+
+    const kindParam = c.req.param('kind')
+    if (!isBreakdownKind(kindParam)) {
+      return c.json({ error: 'unknown_breakdown_kind', allowed: BREAKDOWN_KINDS }, 400)
+    }
+
+    const deps: AppDeps = { fetchTotal, fetchHits, fetchMe, fetchBreakdown, cache: resolveCache(), ...overrides }
+    const days = Number(c.req.query('days') ?? '30')
+    const limit = Number(c.req.query('limit') ?? '10')
+    const range = rangeForDays(new Date(), days)
+    const ttl = Number(c.env.CACHE_TTL_SECONDS)
+
+    return withCache(deps.cache, c.req.raw, ttl, async () => {
+      const raw = await deps.fetchBreakdown(site, kindParam, range.start, range.end, limit)
+      const body: BreakdownResponse = {
+        site: site.key,
+        range,
+        kind: kindParam,
+        items: toBreakdown(raw, limit),
       }
       return c.json(body)
     })

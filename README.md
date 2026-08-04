@@ -17,8 +17,11 @@ GoatCounter's stats API requires a per-site Bearer token. That token can't be sh
 | `GET /:site/summary?range=today\|month\|all` | Total pageviews/events for a calendar-anchored period: today so far, this calendar month so far, or all time (since GoatCounter started recording this site — anchored to the token's `/api/v0/me` `created_at`, not a guessed start date). |
 | `GET /:site/timeseries?days=30` | Daily pageview counts — for sparklines or a line chart. |
 | `GET /:site/top-pages?days=30&limit=10` | Top N pages by pageviews. |
+| `GET /:site/breakdown/:kind?days=30&limit=10` | Top N entries for one of `toprefs` (referrers), `browsers`, `systems` (OS), `locations`, `sizes` (device category). `:kind` is validated against that allow-list; anything else is a 400. |
 
 `:site` is a key you define in the `GC_SITES` secret (below); it never exposes the underlying GoatCounter code or token to the caller.
+
+`breakdown` items are `{ label, count }`, where `label` is GoatCounter's `name` falling back to `id`, and can be an **empty string** — e.g. "direct/other" referrers, or an unrecognized browser. `sizes` always has an empty `name`; its `id` (`phone`/`tablet`/`desktop`/`desktophd`/`unknown`) is the real label. Decide how to display an empty label in your own frontend — this Worker doesn't invent copy for it.
 
 **No unique-visitor count.** GoatCounter's basic stats API (the scope this token uses) only exposes pageview totals — there is no separate "unique visitors" number available through `/api/v0/stats/total` or `/api/v0/stats/hits`. Every `total`/`daily`/`count` field here is a pageview count, not a visitor count.
 
@@ -53,7 +56,7 @@ pnpm dev
 
 ## Status
 
-Deployed and verified against a live GoatCounter site (blog.yasking.org) on 2026-08-04: all four endpoints were exercised end-to-end with `wrangler dev` and against the production deployment, and the response shapes in `src/goatcounter.ts` were checked against real `/api/v0/stats/total`, `/api/v0/stats/hits`, and `/api/v0/me` payloads. `src/pages.test.ts` and `src/timeseries.test.ts` pin down the live response shapes (including quirks like untitled pages returning `title: ""` and `weekly`/`monthly` rollups appearing on arbitrary days) as regression tests. If GoatCounter changes its API, re-verify per `AGENTS.md`.
+Deployed and verified against a live GoatCounter site (blog.yasking.org) on 2026-08-04, including the `toprefs`/`browsers`/`systems`/`locations`/`sizes` breakdown endpoints: every endpoint was exercised end-to-end with `wrangler dev` and against the production deployment, and the response shapes in `src/goatcounter.ts` were checked against real payloads. `src/pages.test.ts`, `src/timeseries.test.ts`, and `src/breakdown.test.ts` pin down the live response shapes (including quirks like untitled pages returning `title: ""`, `weekly`/`monthly` rollups appearing on arbitrary days, and blank `name`/`id` on "direct/other" referrers) as regression tests. If GoatCounter changes its API, re-verify per `AGENTS.md`.
 
 ## License
 

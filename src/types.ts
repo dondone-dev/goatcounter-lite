@@ -44,3 +44,15 @@ export interface TopPagesResponse {
   range: DateRange
   pages: TopPage[]
 }
+
+export interface BreakdownEntry {
+  label: string
+  count: number
+}
+
+export interface BreakdownResponse {
+  site: string
+  range: DateRange
+  kind: string
+  items: BreakdownEntry[]
+}

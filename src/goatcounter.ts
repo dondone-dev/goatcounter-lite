@@ -71,6 +71,42 @@ export async function fetchHits(
   return res.json()
 }
 
+// GoatCounter's toprefs/browsers/systems/locations/sizes endpoints all share
+// this shape. Confirmed against a live site on 2026-08-04: `name` is blank
+// for "other/direct" referrers, unknown browsers, and always for `sizes`
+// (whose `id` — phone/tablet/desktop/desktophd/unknown — is the real label).
+export const BREAKDOWN_KINDS = ['toprefs', 'browsers', 'systems', 'locations', 'sizes'] as const
+export type BreakdownKind = (typeof BREAKDOWN_KINDS)[number]
+
+export interface GoatCounterBreakdownItem {
+  id?: string
+  name: string
+  count: number
+  ref_scheme?: string
+}
+
+export interface GoatCounterBreakdownRaw {
+  stats: GoatCounterBreakdownItem[]
+  more: boolean
+}
+
+export async function fetchBreakdown(
+  site: SiteConfig,
+  kind: BreakdownKind,
+  start: string,
+  end: string,
+  limit: number
+): Promise<GoatCounterBreakdownRaw> {
+  const url = `${apiBase(site.code)}/stats/${kind}?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}&limit=${limit}`
+  const res = await fetch(url, {
+    headers: { Authorization: `Bearer ${site.token}` },
+  })
+  if (!res.ok) {
+    throw new Error(`goatcounter ${res.status}: ${await res.text()}`)
+  }
+  return res.json()
+}
+
 export interface GoatCounterMeRaw {
   user: {
     created_at: string

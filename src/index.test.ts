@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { createApp } from './index'
-import type { SummaryResponse, TimeseriesResponse, TopPagesResponse, WorkerEnv } from './types'
+import type {
+  BreakdownResponse,
+  SummaryResponse,
+  TimeseriesResponse,
+  TopPagesResponse,
+  WorkerEnv,
+} from './types'
 
 const env: WorkerEnv = {
   GC_SITES: JSON.stringify([{ key: 'dongdong', code: 'dongdong', token: 'test-token' }]),
@@ -135,5 +141,44 @@ describe('GET /:site/top-pages', () => {
     expect(res.status).toBe(200)
     const body = (await res.json()) as TopPagesResponse
     expect(body.pages).toEqual([{ path: '/a', title: 'A', count: 10 }])
+  })
+})
+
+describe('GET /:site/breakdown/:kind', () => {
+  it('returns 400 for a kind GoatCounter does not support', async () => {
+    const app = createApp()
+    const res = await app.request('/dongdong/breakdown/nope', {}, env)
+    expect(res.status).toBe(400)
+  })
+
+  it('returns 404 for an unregistered site before validating kind', async () => {
+    const app = createApp()
+    const res = await app.request('/nope/breakdown/browsers', {}, env)
+    expect(res.status).toBe(404)
+  })
+
+  it('maps a valid kind (e.g. browsers) into label/count items', async () => {
+    let seenKind: string | undefined
+    const app = createApp({
+      fetchBreakdown: async (_site, kind) => {
+        seenKind = kind
+        return {
+          stats: [
+            { id: 'Chrome', name: 'Chrome', count: 2405 },
+            { name: '', count: 24 },
+          ],
+          more: false,
+        }
+      },
+    })
+    const res = await app.request('/dongdong/breakdown/browsers?days=30&limit=5', {}, env)
+    expect(res.status).toBe(200)
+    expect(seenKind).toBe('browsers')
+    const body = (await res.json()) as BreakdownResponse
+    expect(body.kind).toBe('browsers')
+    expect(body.items).toEqual([
+      { label: 'Chrome', count: 2405 },
+      { label: '', count: 24 },
+    ])
   })
 })
