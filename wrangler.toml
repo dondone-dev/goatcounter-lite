@@ -1,6 +1,8 @@
 name = "goatcounter-lite"
 main = "src/index.ts"
 compatibility_date = "2026-08-04"
+workers_dev = true
+preview_urls = false
 
 [vars]
 CACHE_TTL_SECONDS = "300"
