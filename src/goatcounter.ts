@@ -59,9 +59,14 @@ export async function fetchHits(
   site: SiteConfig,
   start: string,
   end: string,
-  limit: number
+  limit: number,
+  includePaths?: readonly string[]
 ): Promise<GoatCounterHitsRaw> {
-  const url = `${apiBase(site.code)}/stats/hits?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}&limit=${limit}`
+  let url = `${apiBase(site.code)}/stats/hits?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}&limit=${limit}`
+  // Select exact names supplied by the caller, including aliases and languages.
+  if (includePaths?.length) {
+    url += `&path_by_name=true&include_paths=${encodeURIComponent(includePaths.join(','))}`
+  }
   const res = await fetch(url, {
     headers: { Authorization: `Bearer ${site.token}` },
   })

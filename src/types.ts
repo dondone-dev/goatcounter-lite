@@ -45,6 +45,12 @@ export interface TopPagesResponse {
   pages: TopPage[]
 }
 
+export interface PageViewsResponse {
+  site: string
+  range: DateRange
+  pages: TopPage[]
+}
+
 export interface BreakdownEntry {
   label: string
   count: number

@@ -16,6 +16,7 @@ import { rangeForDays, rangeForMonth, rangeForToday } from './range'
 import { findSite } from './sites'
 import { toSeries } from './timeseries'
 import type {
+  PageViewsResponse,
   BreakdownResponse,
   DateRange,
   SiteConfig,
@@ -58,12 +59,46 @@ async function resolveSummaryRange(
   return rangeForDays(now, Number(daysParam ?? '30'))
 }
 
+function isTimestamp(value: unknown): value is string {
+  if (typeof value !== 'string') return false
+  const match = /^(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.exec(value)
+  if (!match || !Number.isFinite(Date.parse(value))) return false
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0)
+  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+  return Number(match[3]) <= days[month - 1]!
+}
+
+function parsePageViewsRequest(value: unknown): { paths: string[]; end?: string } | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return
+  const { paths, end } = value as { paths?: unknown; end?: unknown }
+  if (!Array.isArray(paths) || paths.length < 1 || paths.length > 100) return
+  if (end !== undefined && !isTimestamp(end)) return
+  const unique = new Set<string>()
+  let encodedLength = 0
+  for (const path of paths) {
+    if (typeof path !== 'string' || path.length > 2048 || !path.startsWith('/') ||
+        path.startsWith('//') || /[\u0000-\u001f\u007f-\u009f?#\\,]/.test(path)) return
+    if (unique.has(path)) continue
+    try {
+      encodedLength += encodeURIComponent(path).length + (unique.size ? 3 : 0)
+    } catch {
+      // A lone UTF-16 surrogate cannot be encoded in an upstream URL.
+      return
+    }
+    if (encodedLength > 6000) return
+    unique.add(path)
+  }
+  return { paths: [...unique], ...(end === undefined ? {} : { end: end as string }) }
+}
+
 export function createApp(overrides: Partial<AppDeps> = {}) {
   const app = new Hono<HonoEnv>()
 
   app.use('*', async (c, next) => {
     const allowed = c.env.ALLOWED_ORIGINS.split(',').map((origin) => origin.trim())
-    return cors({ origin: allowed, allowMethods: ['GET', 'OPTIONS'] })(c, next)
+    return cors({ origin: allowed, allowMethods: ['GET', 'POST', 'OPTIONS'] })(c, next)
   })
 
   app.get('/health', (c) => c.json({ ok: true, service: 'goatcounter-lite' }))
@@ -132,6 +167,49 @@ export function createApp(overrides: Partial<AppDeps> = {}) {
       }
       return c.json(body)
     })
+  })
+
+  app.post('/:site/page-views', async (c) => {
+    const site = findSite(c.env, c.req.param('site'))
+    if (!site) return c.json({ error: 'unknown_site' }, 404)
+
+    let request
+    try {
+      request = parsePageViewsRequest(await c.req.json())
+    } catch {
+      return c.json({ error: 'invalid_request' }, 400)
+    }
+    if (!request) return c.json({ error: 'invalid_request' }, 400)
+
+    // POST responses bypass Cache API. Pin the snapshot before any upstream call.
+    const end = request.end ?? new Date().toISOString()
+    const deps = { fetchHits, fetchMe, ...overrides }
+    try {
+      const me = await deps.fetchMe(site)
+      const range = { start: me.user.created_at, end }
+      const raw = await deps.fetchHits(site, range.start, range.end, 100, request.paths)
+      if (!Array.isArray(raw.hits) || raw.more !== false) {
+        throw new Error('invalid_hits_response')
+      }
+      const remaining = new Set(request.paths)
+      const body: PageViewsResponse = { site: site.key, range, pages: [] }
+      for (const hit of raw.hits) {
+        if (!hit || !remaining.delete(hit.path) || typeof hit.title !== 'string' ||
+            typeof hit.event !== 'boolean' || !Number.isSafeInteger(hit.count) || hit.count < 0) {
+          throw new Error('invalid_hits_response')
+        }
+        if (!hit.event) body.pages.push({ path: hit.path, title: hit.title, count: hit.count })
+      }
+      return c.json(body)
+    } catch (error) {
+      const message = error instanceof Error ? error.message : ''
+      console.error('page-views failed', {
+        upstreamStatus: /^goatcounter (\d+):/.exec(message)?.[1],
+        reason: message === 'invalid_hits_response' ? message : 'upstream_or_runtime_error',
+      })
+      // Never expose upstream error bodies/tokens or return partial counts.
+      return c.json({ error: 'upstream_error' }, 502)
+    }
   })
 
   app.get('/:site/breakdown/:kind', async (c) => {

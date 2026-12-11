@@ -19,6 +19,7 @@ If the commit was implemented by an AI agent, append a `Co-Authored-By` trailer 
 | Agent | Trailer (copy exactly) |
 |---|---|
 | Claude Code (Anthropic) | `Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>` |
+| OpenAI Codex | `Co-Authored-By: OpenAI Codex <noreply@openai.com>` |
 
 For other agents, run `git log --format="%B" -1` after the tool's first commit to get the exact trailer it injected, then add a row here.
 
